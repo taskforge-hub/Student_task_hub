@@ -1,61 +1,53 @@
-# Student Task Hub
+# 📚 Student Task Hub
 
-An all-in-one deadline tracker for students. It pulls LMS notices, WhatsApp group announcements and classroom tasks into one dashboard, with a calendar view.
+A single-page web app that helps students keep track of assignments, deadlines and class announcements in one place.
 
-## Running it
+## ✨ Features
 
-Requires **Node.js 22.13 or newer** (it uses Node's built-in SQLite).
+- **Login / Register** with SRN, name and password validation
+- **Dashboard** with task stats, upcoming deadlines, and overdue / due-soon highlights
+- **Assignments view** to add, complete, delete and filter tasks
+- **WhatsApp announcement parser**: paste a class group message and it automatically detects the subject, deadline, time and priority, then creates a task
+- **Calendar view** showing tasks by date, with month navigation
+- **LMS sync** (simulated) for importing tasks
+- **Light / dark mode** toggle
+- **No backend needed**: all data is saved in your browser using localStorage
 
-```bash
-npm install
-npm start          # or: npm run dev  (restarts on file changes)
+## 🛠️ Tech Stack
+
+- HTML & JavaScript
+- [Tailwind CSS](https://tailwindcss.com/) (via CDN)
+- [Font Awesome](https://fontawesome.com/) icons
+- Google Fonts (Plus Jakarta Sans)
+
+## 🚀 How to Run
+
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/sahananangadi-droid/Student_task_hub.git
+   ```
+2. Open the folder:
+   ```bash
+   cd Student_task_hub
+   ```
+3. Open `index.html` in any web browser.
+
+That's it. No installation or setup needed.
+
+## 📁 Project Structure
+
+```
+Student_task_hub/
+├── index.html    # The complete app (HTML, CSS, JS)
+└── README.md     # Project documentation
 ```
 
-Then open http://localhost:3000.
+## 📝 Notes
 
-VS Code's Live Server (port 5500) won't run the app, because it only serves static files. The root `index.html` just sends you on to `localhost:3000`.
+- Your tasks and account are stored only in your own browser, so they won't sync between devices.
+- Clearing your browser data will remove saved tasks.
 
-Two demo accounts are created automatically. Both use the password `demo123`:
+## 👩‍💻 Author
 
-| Name         | Register no. |
-|--------------|--------------|
-| Shivani A    | R22AB123     |
-| Pranav Kumar | R23ED021     |
-
-You can also click **Create Account** to register a new student. New accounts start with a few sample tasks.
-
-## How it works
-
-```
-public/index.html   Frontend (Tailwind + plain JS), talks to the API with fetch()
-server.js           Express server: auth, tasks API, LMS sync, WhatsApp import
-parser.js           Reads a WhatsApp message and works out subject, title, deadline and priority
-db.js               SQLite database (stored in data/taskhub.db)
-```
-
-- **Accounts:** passwords are hashed with scrypt. Sessions use an httpOnly cookie that lasts 7 days.
-- **Tasks** are stored per student on the server, so they follow you to any browser or device. The page re-fetches every 30 seconds and whenever you switch back to the tab.
-- **WhatsApp import** understands phrases like "tomorrow at 2 PM", "by Sunday 11:59 PM", "in 3 days", "5th Dec" and "12/12" (day first). It also picks up course codes and common subject names. If it can't find a date, the deadline defaults to 2 days from now.
-- **LMS sync** is simulated with a fixed feed of assignments. Each one is imported only once per student.
-
-## API
-
-All endpoints except register and login require a signed-in session.
-
-| Method | Path                  | Purpose                                   |
-|--------|-----------------------|-------------------------------------------|
-| POST   | `/api/auth/register`  | `{ name, reg, sem, password }`            |
-| POST   | `/api/auth/login`     | `{ reg, password }`                       |
-| POST   | `/api/auth/logout`    |                                           |
-| GET    | `/api/me`             | Current student                           |
-| GET    | `/api/tasks`          | List your tasks                           |
-| POST   | `/api/tasks`          | `{ subject, title, source, priority, deadline }` |
-| PATCH  | `/api/tasks/:id`      | Update any of those fields or `completed` |
-| DELETE | `/api/tasks/:id`      | Delete a task                             |
-| POST   | `/api/tasks/reset`    | Replace your tasks with the sample set    |
-| POST   | `/api/whatsapp/parse` | `{ text, tzOffset }` → creates a task     |
-| POST   | `/api/lms/sync`       | Import the next new LMS assignment        |
-
-Set `PORT` to change the port and `DB_PATH` to change where the database file goes.
-
-> **Note:** a static host like GitHub Pages can't run this, because it needs the Node server. Deploy it somewhere that runs Node, such as Render, Railway or Fly.io.
+**Sahana Nangadi**
+GitHub: [@sahananangadi-droid](https://github.com/sahananangadi-droid)

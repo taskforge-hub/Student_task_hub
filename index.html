@@ -1,34 +1,1740 @@
-<!DOCTYPE html>
+    <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Student Task Hub</title>
-    <!--
-        This file only exists for people who open the folder with a static server
-        (e.g. VS Code Live Server). The real app is public/index.html, served by
-        the Node server: run `npm install` then `npm start`.
-    -->
+    <!-- Tailwind CSS with Class-Based Dark Mode -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        navy: {
+                            800: '#1e3a8a',
+                            900: '#0f172a',
+                            950: '#080d1a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
     <style>
-        body { font-family: system-ui, sans-serif; background: #f8fafc; color: #1e293b; display: flex; min-height: 100vh; align-items: center; justify-content: center; margin: 0; padding: 16px; }
-        .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 28px; max-width: 460px; line-height: 1.5; }
-        code { background: #f1f5f9; padding: 2px 6px; border-radius: 6px; }
-        a { color: #4f46e5; font-weight: 600; }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }
+        
+        /* Navy + Sky Blue Theme Gradient */
+        .gradient-bg {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 52%, #0284c7 100%);
+        }
+
+        .nav-btn.active {
+            background-color: #0284c7;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);
+        }
+
+        .nav-btn {
+            transition: all 0.2s ease-in-out;
+        }
+
+        /* Toast animation */
+        @keyframes slideIn {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .toast-animate {
+            animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Pulse glow for urgent items */
+        .urgent-glow {
+            box-shadow: 0 0 12px rgba(225, 29, 72, 0.25);
+        }
     </style>
 </head>
-<body>
-    <div class="card">
-        <h2 style="margin-top:0">Student Task Hub needs its server</h2>
-        <p id="status">Checking whether the server is running…</p>
-        <p>To start it, run this in a terminal in the project folder:</p>
-        <p><code>npm install</code> then <code>npm start</code></p>
-        <p>Then open <a href="http://localhost:3000">http://localhost:3000</a>.</p>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col relative">
+
+    <!-- ================= AUTHENTICATION SCREEN (LOGIN / REGISTER) ================= -->
+    <div id="screen-login" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5 relative my-auto">
+            
+            <!-- Theme Toggle on Auth Screen -->
+            <button type="button" onclick="toggleTheme()" title="Toggle Light / Dark Mode"
+                    class="absolute top-5 right-5 w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-slate-700 flex items-center justify-center transition border border-slate-200 dark:border-slate-700">
+                <i class="fa-solid fa-moon theme-toggle-icon"></i>
+            </button>
+
+            <div class="text-center space-y-1.5">
+                <div class="w-14 h-14 gradient-bg rounded-2xl mx-auto flex items-center justify-center text-white font-bold text-2xl shadow-lg">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <h1 class="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">Student Task Hub</h1>
+                <p class="text-xs font-semibold text-slate-500 dark:text-slate-400" id="auth-subtitle">Sign in to access your academic deadline portal</p>
+            </div>
+
+            <!-- Sign In / Create Account Mode Switcher -->
+            <div class="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+                <button type="button" id="tab-auth-login" onclick="switchAuthMode('login')"
+                        class="py-2 rounded-lg text-xs font-extrabold bg-sky-600 text-white shadow-sm transition">
+                    Sign In
+                </button>
+                <button type="button" id="tab-auth-register" onclick="switchAuthMode('register')"
+                        class="py-2 rounded-lg text-xs font-extrabold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition">
+                    Create Account
+                </button>
+            </div>
+
+            <!-- Auth Form with Validation -->
+            <form id="login-form" onsubmit="handleAuthSubmit(event)" novalidate class="space-y-4">
+                
+                <!-- Full Name (Register Mode Only) -->
+                <div id="field-group-name" class="hidden">
+                    <label class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-300 mb-1" for="login-name">
+                        Full Name <span class="text-rose-500">*</span>
+                    </label>
+                    <div class="relative">
+                        <i class="fa-solid fa-user absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+                        <input type="text" id="login-name" placeholder="Enter your full name"
+                               oninput="validateNameField()"
+                               class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                    </div>
+                    <p id="error-login-name" class="hidden text-[11px] font-semibold text-rose-500 mt-1 flex items-center gap-1">
+                        <i class="fa-solid fa-circle-exclamation"></i> <span>Name must contain only letters and spaces (min 2 characters).</span>
+                    </p>
+                </div>
+
+                <!-- SRN / Register Number (Both Modes) -->
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-300" for="login-reg">
+                            SRN / Register Number <span class="text-rose-500">*</span>
+                        </label>
+                        <span class="text-[10px] font-semibold text-slate-400">Format: R25EF265</span>
+                    </div>
+                    <div class="relative">
+                        <i class="fa-solid fa-id-card absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+                        <input type="text" id="login-reg" required maxlength="8" placeholder="e.g. R25EF265"
+                               oninput="validateSrnField()"
+                               class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition uppercase">
+                    </div>
+                    <p id="error-login-reg" class="hidden text-[11px] font-semibold text-rose-500 mt-1 flex items-center gap-1">
+                        <i class="fa-solid fa-circle-exclamation"></i> <span>Invalid SRN. Use format like R25EF265 (R + 2 digits + 2 letters + 3 digits).</span>
+                    </p>
+                </div>
+
+                <!-- Semester & Branch (Register Mode Only) -->
+                <div id="field-group-sem" class="hidden">
+                    <label class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-300 mb-1" for="login-sem">
+                        Semester & Branch <span class="text-rose-500">*</span>
+                    </label>
+                    <div class="relative">
+                        <i class="fa-solid fa-book-bookmark absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+                        <select id="login-sem" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                            <option value="Semester 1 - Computer Science Engineering">Semester 1 - Computer Science Engineering</option>
+                            <option value="Semester 2 - Computer Science Engineering">Semester 2 - Computer Science Engineering</option>
+                            <option value="Semester 3 - Computer Science Engineering" selected>Semester 3 - Computer Science Engineering</option>
+                            <option value="Semester 4 - Computer Science Engineering">Semester 4 - Computer Science Engineering</option>
+                            <option value="Semester 5 - Computer Science Engineering">Semester 5 - Computer Science Engineering</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Password Field (Both Modes) -->
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-300" for="login-password">
+                            Password <span class="text-rose-500">*</span>
+                        </label>
+                        <span class="text-[10px] font-semibold text-slate-400">Min 6 characters</span>
+                    </div>
+                    <div class="relative">
+                        <i class="fa-solid fa-lock absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+                        <input type="password" id="login-password" required placeholder="••••••••"
+                               oninput="validatePasswordField()"
+                               class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                        <button type="button" onclick="togglePasswordVisibility()" title="Show/Hide Password"
+                                class="absolute right-3 top-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs">
+                            <i class="fa-solid fa-eye" id="password-eye-icon"></i>
+                        </button>
+                    </div>
+                    <p id="error-login-password" class="hidden text-[11px] font-semibold text-rose-500 mt-1 flex items-center gap-1">
+                        <i class="fa-solid fa-circle-exclamation"></i> <span>Password must be at least 6 characters long.</span>
+                    </p>
+                </div>
+
+                <button type="submit" id="auth-submit-btn" class="w-full gradient-bg text-white font-bold py-3 rounded-xl shadow-lg hover:opacity-95 transition flex items-center justify-center gap-2 text-sm mt-2">
+                    <i class="fa-solid fa-right-to-bracket"></i> Sign In to Task Hub
+                </button>
+            </form>
+
+        </div>
     </div>
+
+    <!-- ================= MAIN APP INTERFACE ================= -->
+    <div id="main-app" class="hidden flex-grow flex flex-col">
+
+        <!-- TOP NAVIGATION HEADER -->
+        <header class="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 shadow-sm transition-colors">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex items-center justify-between h-16">
+                    
+                    <!-- Logo -->
+                    <div class="flex items-center gap-3 cursor-pointer" onclick="navigateTo('dashboard')">
+                        <div class="w-10 h-10 gradient-bg rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-md">
+                            <i class="fa-solid fa-graduation-cap"></i>
+                        </div>
+                        <div>
+                            <span class="font-extrabold text-xl tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+                                Student Task Hub
+                            </span>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 font-semibold hidden sm:block">All-in-one deadline tracker</p>
+                        </div>
+                    </div>
+
+                    <!-- Desktop Top Navigation Tabs -->
+                    <nav class="hidden lg:flex items-center gap-1 bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200/60 dark:border-slate-700/60">
+                        <button id="nav-dashboard" onclick="navigateTo('dashboard')" class="nav-btn active px-4 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+                            <i class="fa-solid fa-chart-pie"></i> Dashboard
+                        </button>
+                        <button id="nav-assignments" onclick="navigateTo('assignments')" class="nav-btn px-4 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+                            <i class="fa-solid fa-list-check"></i> Tasks
+                        </button>
+                        <button id="nav-add" onclick="navigateTo('add')" class="nav-btn px-4 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+                            <i class="fa-solid fa-plus-circle"></i> Add Task
+                        </button>
+                        <button id="nav-whatsapp" onclick="navigateTo('whatsapp')" class="nav-btn px-4 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+                            <i class="fa-brands fa-whatsapp text-emerald-500"></i> WhatsApp Import
+                        </button>
+                        <button id="nav-calendar" onclick="navigateTo('calendar')" class="nav-btn px-4 py-2 rounded-lg font-semibold text-sm flex items-center gap-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+                            <i class="fa-regular fa-calendar-days"></i> Calendar
+                        </button>
+                    </nav>
+
+                    <!-- User Profile, Theme Toggle & Quick Actions -->
+                    <div class="flex items-center gap-2.5">
+                        <!-- Student Profile Badge -->
+                        <div class="hidden sm:flex items-center gap-2 bg-sky-50 dark:bg-slate-800 border border-sky-200 dark:border-slate-700 px-3 py-1.5 rounded-xl">
+                            <div class="w-7 h-7 rounded-lg bg-navy-800 dark:bg-sky-600 text-white font-extrabold text-xs flex items-center justify-center" id="header-user-avatar">
+                                ST
+                            </div>
+                            <div class="text-left leading-none">
+                                <div class="text-xs font-bold text-slate-800 dark:text-slate-100" id="header-user-name">Student</div>
+                                <div class="text-[10px] text-sky-600 dark:text-sky-400 font-semibold" id="header-user-reg">SRN</div>
+                            </div>
+                        </div>
+
+                        <!-- Light / Dark Mode Toggle Button -->
+                        <button onclick="toggleTheme()" title="Switch Light / Dark Mode"
+                                class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 text-slate-700 dark:text-sky-400 border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5 text-xs font-bold">
+                            <i class="fa-solid fa-moon theme-toggle-icon"></i>
+                            <span class="hidden md:inline theme-toggle-label">Dark</span>
+                        </button>
+
+                        <!-- LMS Sync Button -->
+                        <button onclick="triggerLmsSync()" id="btn-lms-sync" class="bg-sky-50 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/70 border border-sky-200 dark:border-sky-800 px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-rotate text-sky-600 dark:text-sky-400" id="icon-sync"></i>
+                            <span class="hidden sm:inline">Sync LMS</span>
+                        </button>
+
+                        <!-- Logout / Switch User -->
+                        <button onclick="handleLogout()" title="Switch Student / Logout" class="p-2 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition border border-slate-200 dark:border-slate-700">
+                            <i class="fa-solid fa-arrow-right-from-bracket text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mobile Top Navigation Bar -->
+            <div class="lg:hidden flex border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 justify-around p-2 text-xs font-semibold">
+                <button onclick="navigateTo('dashboard')" class="mob-nav-btn flex flex-col items-center gap-1 text-sky-600 dark:text-sky-400" id="mob-dashboard">
+                    <i class="fa-solid fa-chart-pie text-base"></i> Home
+                </button>
+                <button onclick="navigateTo('assignments')" class="mob-nav-btn flex flex-col items-center gap-1 text-slate-500 dark:text-slate-400" id="mob-assignments">
+                    <i class="fa-solid fa-list-check text-base"></i> Tasks
+                </button>
+                <button onclick="navigateTo('add')" class="mob-nav-btn flex flex-col items-center gap-1 text-slate-500 dark:text-slate-400" id="mob-add">
+                    <i class="fa-solid fa-plus-circle text-base"></i> Add
+                </button>
+                <button onclick="navigateTo('whatsapp')" class="mob-nav-btn flex flex-col items-center gap-1 text-slate-500 dark:text-slate-400" id="mob-whatsapp">
+                    <i class="fa-brands fa-whatsapp text-base"></i> Parser
+                </button>
+                <button onclick="navigateTo('calendar')" class="mob-nav-btn flex flex-col items-center gap-1 text-slate-500 dark:text-slate-400" id="mob-calendar">
+                    <i class="fa-regular fa-calendar-days text-base"></i> Calendar
+                </button>
+            </div>
+        </header>
+
+        <!-- MAIN CONTAINER -->
+        <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+            <!-- ================= SECTION 1: DASHBOARD ================= -->
+            <section id="section-dashboard" class="space-y-6">
+                
+                <!-- Welcome Hero & Overall Progress -->
+                <div class="gradient-bg rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+                    <div class="relative z-10 max-w-xl space-y-1">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-sky-400/20 border border-sky-300/30 text-sky-100 text-[10px] font-extrabold uppercase px-3 py-0.5 rounded-full backdrop-blur-sm tracking-wider">
+                                Active Student Portal
+                            </span>
+                            <span class="text-xs text-sky-200 font-bold" id="hero-user-reg">SRN</span>
+                        </div>
+                        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight" id="hero-user-name">Welcome back, Student! 👋</h1>
+                        <p class="text-xs sm:text-sm text-sky-100 font-medium" id="hero-user-sem">Semester 3 - Computer Science Engineering</p>
+                        <p class="mt-2 text-sky-100/90 text-xs leading-relaxed">
+                            Consolidating your LMS notices, WhatsApp group announcements, and classroom tasks into one place.
+                        </p>
+                    </div>
+
+                    <!-- Live Completion Progress Widget -->
+                    <div class="relative z-10 bg-slate-950/30 backdrop-blur-md p-4 rounded-2xl border border-white/15 w-full md:w-64">
+                        <div class="flex items-center justify-between text-xs font-bold text-sky-100 mb-2">
+                            <span>Completion Rate</span>
+                            <span id="hero-progress-percent">0%</span>
+                        </div>
+                        <div class="w-full bg-black/30 rounded-full h-3 overflow-hidden">
+                            <div id="hero-progress-bar" class="bg-sky-400 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                        <p class="text-[11px] text-sky-200 mt-2 text-right" id="hero-progress-text">0 of 0 tasks completed</p>
+                    </div>
+                </div>
+
+                <!-- KPI Cards Grid -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- Total -->
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider">Total Tasks</span>
+                            <div class="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+                                <i class="fa-solid fa-folder-open text-sm"></i>
+                            </div>
+                        </div>
+                        <div class="text-3xl font-extrabold text-slate-900 dark:text-white" id="stat-total">0</div>
+                        <p class="text-[11px] text-slate-400 mt-1">Unified sources</p>
+                    </div>
+
+                    <!-- Pending -->
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider">Pending</span>
+                            <div class="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                                <i class="fa-solid fa-clock text-sm"></i>
+                            </div>
+                        </div>
+                        <div class="text-3xl font-extrabold text-amber-600 dark:text-amber-400" id="stat-pending">0</div>
+                        <p class="text-[11px] text-amber-600 dark:text-amber-400 font-medium mt-1">Action required</p>
+                    </div>
+
+                    <!-- Due Soon -->
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider">Due Soon (3 Days)</span>
+                            <div class="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                                <i class="fa-solid fa-triangle-exclamation text-sm"></i>
+                            </div>
+                        </div>
+                        <div class="text-3xl font-extrabold text-rose-600 dark:text-rose-400" id="stat-duesoon">0</div>
+                        <p class="text-[11px] text-rose-500 dark:text-rose-400 font-medium mt-1">High urgency</p>
+                    </div>
+
+                    <!-- Completed -->
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider">Completed</span>
+                            <div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                                <i class="fa-solid fa-circle-check text-sm"></i>
+                            </div>
+                        </div>
+                        <div class="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400" id="stat-completed">0</div>
+                        <p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1">Finished tasks</p>
+                    </div>
+                </div>
+
+                <!-- Dashboard Main Columns -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    
+                    <!-- Urgent & Upcoming Tasks List -->
+                    <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h2 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-fire text-rose-500"></i> Urgent & Upcoming Deadlines
+                                </h2>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">Sorted by live remaining time</p>
+                            </div>
+                            <button onclick="navigateTo('assignments')" class="text-xs font-bold text-sky-600 dark:text-sky-400 hover:text-sky-800 dark:hover:text-sky-300">
+                                View All Tasks →
+                            </button>
+                        </div>
+
+                        <!-- Live Task List -->
+                        <div id="urgent-tasks-container" class="space-y-3">
+                            <!-- JS populated -->
+                        </div>
+                    </div>
+
+                    <!-- Platform Integration Breakdown -->
+                    <div class="space-y-6">
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                            <h2 class="text-base font-bold text-slate-900 dark:text-white mb-1">Channel Sources</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Centralized task sources</p>
+
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800">
+                                    <div class="flex items-center gap-3">
+                                        <span class="w-8 h-8 rounded-lg bg-sky-100 dark:bg-sky-950 text-sky-600 dark:text-sky-400 flex items-center justify-center text-sm">
+                                            <i class="fa-solid fa-laptop-code"></i>
+                                        </span>
+                                        <div>
+                                            <div class="text-xs font-bold text-slate-800 dark:text-slate-100">LMS Portal</div>
+                                            <div class="text-[10px] text-slate-400">Connected</div>
+                                        </div>
+                                    </div>
+                                    <span class="text-xs font-extrabold text-slate-800 dark:text-white" id="count-source-lms">0</span>
+                                </div>
+
+                                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800">
+                                    <div class="flex items-center gap-3">
+                                        <span class="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-sm">
+                                            <i class="fa-brands fa-whatsapp"></i>
+                                        </span>
+                                        <div>
+                                            <div class="text-xs font-bold text-slate-800 dark:text-slate-100">WhatsApp Groups</div>
+                                            <div class="text-[10px] text-slate-400">Parser Active</div>
+                                        </div>
+                                    </div>
+                                    <span class="text-xs font-extrabold text-slate-800 dark:text-white" id="count-source-whatsapp">0</span>
+                                </div>
+
+                                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800">
+                                    <div class="flex items-center gap-3">
+                                        <span class="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 text-navy-800 dark:text-blue-400 flex items-center justify-center text-sm">
+                                            <i class="fa-solid fa-chalkboard-user"></i>
+                                        </span>
+                                        <div>
+                                            <div class="text-xs font-bold text-slate-800 dark:text-slate-100">Classroom Oral</div>
+                                            <div class="text-[10px] text-slate-400">Manual Entry</div>
+                                        </div>
+                                    </div>
+                                    <span class="text-xs font-extrabold text-slate-800 dark:text-white" id="count-source-classroom">0</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </section>
+
+            <!-- ================= SECTION 2: ADD ASSIGNMENT FORM ================= -->
+            <section id="section-add" class="hidden max-w-2xl mx-auto">
+                <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-md">
+                    <div class="border-b border-slate-100 dark:border-slate-800 pb-4 mb-6">
+                        <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                            <i class="fa-solid fa-plus-circle text-sky-600 dark:text-sky-400"></i> Add New Assignment
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Enter assignment details to update your centralized task schedule.</p>
+                    </div>
+
+                    <form id="add-task-form" onsubmit="handleAddTask(event)" class="space-y-5">
+                        
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-300 mb-1" for="input-subject">
+                                Course / Subject Code <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="input-subject" required placeholder="e.g. CS101 - Operating Systems" 
+                                   class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-300 mb-1" for="input-title">
+                                Assignment Name / Topic <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="input-title" required placeholder="e.g. Process Scheduling Simulation Lab" 
+                                   class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-300 mb-1" for="input-source">
+                                    Received From (Source)
+                                </label>
+                                <select id="input-source" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                                    <option value="LMS">Moodle / LMS</option>
+                                    <option value="WhatsApp">WhatsApp Class Group</option>
+                                    <option value="Classroom">Classroom Announcement</option>
+                                    <option value="Other">Other / Email</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-300 mb-1" for="input-priority">
+                                    Priority Level
+                                </label>
+                                <select id="input-priority" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                                    <option value="High">High Priority 🔥</option>
+                                    <option value="Medium" selected>Medium Priority ⚡</option>
+                                    <option value="Low">Low Priority ☕</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-300 mb-1" for="input-deadline">
+                                Deadline Date & Time <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="datetime-local" id="input-deadline" required 
+                                   class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                        </div>
+
+                        <div class="pt-2 flex items-center gap-3">
+                            <button type="submit" class="gradient-bg text-white px-6 py-3 rounded-xl font-bold text-sm shadow-lg hover:opacity-95 transition flex-grow">
+                                <i class="fa-solid fa-check"></i> Save Assignment
+                            </button>
+                            <button type="button" onclick="navigateTo('dashboard')" class="px-5 py-3 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+                                Cancel
+                            </button>
+                        </div>
+
+                    </form>
+                </div>
+            </section>
+
+            <!-- ================= SECTION 3: WHATSAPP TEXT PARSER ================= -->
+            <section id="section-whatsapp" class="hidden max-w-3xl mx-auto space-y-6">
+                <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-md">
+                    <div class="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-4 mb-6">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-2xl">
+                            <i class="fa-brands fa-whatsapp"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">WhatsApp Class Announcement Parser</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Automatically extracts subject, clean title, deadline & priority from group messages</p>
+                        </div>
+                    </div>
+
+                    <!-- Sample Presets matching Report Samples -->
+                    <div class="mb-4">
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-2">Quick Sample Announcements:</label>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="fillWhatsAppSample(1)" class="text-xs bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:text-emerald-700 dark:hover:text-emerald-300 hover:border-emerald-200 dark:hover:border-emerald-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-xl transition">
+                                💬 "DBMS assignment due tomorrow at 2 PM"
+                            </button>
+                            <button type="button" onclick="fillWhatsAppSample(2)" class="text-xs bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:text-emerald-700 dark:hover:text-emerald-300 hover:border-emerald-200 dark:hover:border-emerald-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-xl transition">
+                                💬 "Submit OS lab record (no date test)"
+                            </button>
+                            <button type="button" onclick="fillWhatsAppSample(3)" class="text-xs bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:text-emerald-700 dark:hover:text-emerald-300 hover:border-emerald-200 dark:hover:border-emerald-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-xl transition">
+                                💬 "Linear Algebra Quiz 2 by Sunday"
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Textarea -->
+                    <div class="space-y-3">
+                        <textarea id="wa-text-input" rows="4" placeholder="Paste message from WhatsApp here... (e.g., Attention: DBMS assignment on normalization is due tomorrow at 2 PM. Mandatory for all.)"
+                                  class="w-full p-4 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white rounded-2xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none"></textarea>
+
+                        <!-- Guessed Date Warning Banner -->
+                        <div id="wa-guess-warning" class="hidden p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 text-xs font-semibold flex items-start gap-2.5">
+                            <i class="fa-solid fa-triangle-exclamation text-amber-500 mt-0.5"></i>
+                            <span id="wa-guess-warning-text">No explicit date was found in the message, so the deadline was guessed as 2 days from now.</span>
+                        </div>
+
+                        <button type="button" onclick="parseWhatsAppMessage()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-sm shadow-md transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Parse Announcement & Add Task
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= SECTION 4: ALL ASSIGNMENTS ================= -->
+            <section id="section-assignments" class="hidden space-y-6">
+                
+                <!-- Filter & Search Controls -->
+                <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row gap-3 items-center justify-between">
+                        
+                        <!-- Search Input -->
+                        <div class="relative w-full sm:w-80">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-sm"></i>
+                            <input type="text" id="assignment-search" oninput="renderAssignmentsView()" placeholder="Search subject or task..." 
+                                   class="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        </div>
+
+                        <!-- Sort Dropdown -->
+                        <div class="flex items-center gap-2 w-full sm:w-auto">
+                            <span class="text-xs font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Sort by:</span>
+                            <select id="assignment-sort" onchange="renderAssignmentsView()" class="w-full sm:w-auto px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 outline-none">
+                                <option value="deadline">Deadline (Soonest First)</option>
+                                <option value="priority">Priority (High First)</option>
+                                <option value="subject">Subject Name</option>
+                            </select>
+                        </div>
+
+                    </div>
+
+                    <!-- Status, Source & Priority Filter Pills -->
+                    <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs font-semibold">
+                        <button onclick="setFilter('all')" id="filter-all" class="filter-tab px-3 py-1.5 rounded-lg bg-sky-600 text-white font-bold">All</button>
+                        <button onclick="setFilter('pending')" id="filter-pending" class="filter-tab px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Pending</button>
+                        <button onclick="setFilter('completed')" id="filter-completed" class="filter-tab px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Completed</button>
+                        <span class="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
+                        <button onclick="setFilter('LMS')" id="filter-LMS" class="filter-tab px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"><i class="fa-solid fa-laptop-code text-sky-500"></i> LMS</button>
+                        <button onclick="setFilter('WhatsApp')" id="filter-WhatsApp" class="filter-tab px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"><i class="fa-brands fa-whatsapp text-emerald-500"></i> WhatsApp</button>
+                        <button onclick="setFilter('Classroom')" id="filter-Classroom" class="filter-tab px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"><i class="fa-solid fa-chalkboard-user text-blue-500"></i> Classroom</button>
+                        <span class="text-slate-300 dark:text-slate-700 hidden sm:inline">|</span>
+                        <button onclick="setFilter('High')" id="filter-High" class="filter-tab px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">High 🔥</button>
+                        <button onclick="setFilter('Medium')" id="filter-Medium" class="filter-tab px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Medium ⚡</button>
+                        <button onclick="setFilter('Low')" id="filter-Low" class="filter-tab px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Low ☕</button>
+                    </div>
+                </div>
+
+                <!-- Cards Grid Container -->
+                <div id="all-assignments-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- JS populated -->
+                </div>
+
+            </section>
+
+            <!-- ================= SECTION 5: CALENDAR VIEW ================= -->
+            <section id="section-calendar" class="hidden space-y-6">
+                <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                    
+                    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
+                        <div>
+                            <h2 class="text-xl font-extrabold text-slate-900 dark:text-white" id="calendar-month-year">Month Year</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Interactive monthly deadline view</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="changeMonth(-1)" class="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-slate-600 dark:text-slate-300">
+                                <i class="fa-solid fa-chevron-left"></i>
+                            </button>
+                            <button onclick="resetToCurrentMonth()" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
+                                Today
+                            </button>
+                            <button onclick="changeMonth(1)" class="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-slate-600 dark:text-slate-300">
+                                <i class="fa-solid fa-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-7 text-center text-xs font-bold text-slate-400 uppercase mb-2">
+                        <div>Sun</div>
+                        <div>Mon</div>
+                        <div>Tue</div>
+                        <div>Wed</div>
+                        <div>Thu</div>
+                        <div>Fri</div>
+                        <div>Sat</div>
+                    </div>
+
+                    <div id="calendar-days-grid" class="grid grid-cols-7 gap-1 sm:gap-2">
+                        <!-- JS populated -->
+                    </div>
+
+                </div>
+
+                <!-- Day Detail Popover -->
+                <div id="calendar-details-box" class="hidden bg-sky-50 dark:bg-slate-900 border border-sky-200 dark:border-sky-800 rounded-2xl p-5 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-bold text-slate-900 dark:text-white text-sm" id="calendar-details-date">Tasks for Date</h3>
+                        <button onclick="document.getElementById('calendar-details-box').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 dark:hover:text-white text-xs font-bold">
+                            ✕ Close
+                        </button>
+                    </div>
+                    <div id="calendar-details-content" class="space-y-2"></div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- FOOTER -->
+        <footer class="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-6 mt-12 text-center text-xs text-slate-500 dark:text-slate-400">
+            <div class="max-w-7xl mx-auto px-4">
+                <p class="font-semibold text-slate-700 dark:text-slate-200">Student Task Hub — Centralized Academic Deadline Tracker</p>
+                <p class="mt-1">Computer Science Engineering • REVA University</p>
+            </div>
+        </footer>
+
+    </div>
+
+    <!-- TOAST NOTIFICATION CONTAINER -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
     <script>
-        // If the Node server is already running, go straight to it.
-        fetch('http://localhost:3000/', { mode: 'no-cors' })
-            .then(() => { window.location.href = 'http://localhost:3000'; })
-            .catch(() => { document.getElementById('status').innerText = 'The server is not running yet.'; });
+        /**
+         * STUDENT TASK HUB - DYNAMIC CORE LOGIC
+         * Implements: Auth (Login/Register + Password with per-SRN storage & legacy preset cleanup),
+         * Regex WhatsApp Parser, 4-Item Duplicate-Safe LMS Sync, Priority Filters,
+         * Overdue/Due-Soon Highlighting, Calendar, and Light/Dark Mode.
+         */
+
+        // ================= THEME MANAGEMENT =================
+        function initTheme() {
+            const savedTheme = localStorage.getItem('student_task_hub_theme') || 'light';
+            applyTheme(savedTheme);
+        }
+
+        function applyTheme(theme) {
+            const htmlEl = document.documentElement;
+            const icons = document.querySelectorAll('.theme-toggle-icon');
+            const labels = document.querySelectorAll('.theme-toggle-label');
+
+            if (theme === 'dark') {
+                htmlEl.classList.add('dark');
+                icons.forEach(icon => {
+                    icon.classList.remove('fa-moon');
+                    icon.classList.add('fa-sun');
+                });
+                labels.forEach(lbl => lbl.innerText = 'Light');
+            } else {
+                htmlEl.classList.remove('dark');
+                icons.forEach(icon => {
+                    icon.classList.remove('fa-sun');
+                    icon.classList.add('fa-moon');
+                });
+                labels.forEach(lbl => lbl.innerText = 'Dark');
+            }
+            localStorage.setItem('student_task_hub_theme', theme);
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.contains('dark');
+            const nextTheme = isDark ? 'light' : 'dark';
+            applyTheme(nextTheme);
+            showToast(`Switched to ${nextTheme.charAt(0).toUpperCase() + nextTheme.slice(1)} Mode`, 'info');
+        }
+
+        // ================= AUTHENTICATION & INPUT VALIDATION =================
+        let authMode = 'login'; // 'login' | 'register'
+        const NAME_REGEX = /^[A-Za-z]+(?:\s[A-Za-z]+)*$/;
+        const SRN_REGEX = /^R\d{2}[A-Z]{2}\d{3}$/;
+
+        // Load accounts and automatically purge legacy preset Quick-Fill accounts from localStorage
+        let registeredAccounts = JSON.parse(localStorage.getItem('student_task_hub_accounts')) || {};
+        ['R25EF265', 'R25EF255'].forEach(presetSrn => {
+            if (registeredAccounts[presetSrn] && registeredAccounts[presetSrn].password === 'student123') {
+                delete registeredAccounts[presetSrn];
+                localStorage.removeItem(`student_task_hub_tasks_${presetSrn}`);
+                localStorage.removeItem(`student_task_hub_lms_${presetSrn}`);
+            }
+        });
+        localStorage.setItem('student_task_hub_accounts', JSON.stringify(registeredAccounts));
+
+        function switchAuthMode(mode) {
+            authMode = mode;
+            const loginTab = document.getElementById('tab-auth-login');
+            const regTab = document.getElementById('tab-auth-register');
+            const nameGroup = document.getElementById('field-group-name');
+            const semGroup = document.getElementById('field-group-sem');
+            const submitBtn = document.getElementById('auth-submit-btn');
+            const subtitle = document.getElementById('auth-subtitle');
+
+            if (mode === 'register') {
+                regTab.className = 'py-2 rounded-lg text-xs font-extrabold bg-sky-600 text-white shadow-sm transition';
+                loginTab.className = 'py-2 rounded-lg text-xs font-extrabold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition';
+                nameGroup.classList.remove('hidden');
+                semGroup.classList.remove('hidden');
+                subtitle.innerText = 'Create a new student account to track your deadlines';
+                submitBtn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Create Account & Enter Portal';
+            } else {
+                loginTab.className = 'py-2 rounded-lg text-xs font-extrabold bg-sky-600 text-white shadow-sm transition';
+                regTab.className = 'py-2 rounded-lg text-xs font-extrabold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition';
+                nameGroup.classList.add('hidden');
+                semGroup.classList.add('hidden');
+                subtitle.innerText = 'Sign in to access your academic deadline portal';
+                submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Sign In to Task Hub';
+            }
+        }
+
+        function setFieldValidationState(inputEl, errorEl, isValid) {
+            if (!inputEl || !errorEl) return;
+            if (isValid) {
+                errorEl.classList.add('hidden');
+                inputEl.classList.remove('border-rose-500', 'focus:ring-rose-500', 'focus:border-rose-500');
+                inputEl.classList.add('border-slate-300', 'dark:border-slate-700', 'focus:ring-sky-500', 'focus:border-sky-500');
+            } else {
+                errorEl.classList.remove('hidden');
+                inputEl.classList.remove('border-slate-300', 'dark:border-slate-700', 'focus:ring-sky-500', 'focus:border-sky-500');
+                inputEl.classList.add('border-rose-500', 'focus:ring-rose-500', 'focus:border-rose-500');
+            }
+        }
+
+        function validateNameField() {
+            const nameInput = document.getElementById('login-name');
+            const nameError = document.getElementById('error-login-name');
+            const trimmedVal = nameInput.value.trim();
+            const isValid = trimmedVal.length >= 2 && NAME_REGEX.test(trimmedVal);
+            setFieldValidationState(nameInput, nameError, isValid);
+            return isValid;
+        }
+
+        function validateSrnField() {
+            const regInput = document.getElementById('login-reg');
+            const regError = document.getElementById('error-login-reg');
+            regInput.value = regInput.value.toUpperCase().replace(/\s+/g, '');
+            const isValid = SRN_REGEX.test(regInput.value);
+            setFieldValidationState(regInput, regError, isValid);
+            return isValid;
+        }
+
+        function validatePasswordField() {
+            const passInput = document.getElementById('login-password');
+            const passError = document.getElementById('error-login-password');
+            const isValid = passInput.value.length >= 6;
+            setFieldValidationState(passInput, passError, isValid);
+            return isValid;
+        }
+
+        function togglePasswordVisibility() {
+            const passInput = document.getElementById('login-password');
+            const eyeIcon = document.getElementById('password-eye-icon');
+            if (passInput.type === 'password') {
+                passInput.type = 'text';
+                eyeIcon.classList.replace('fa-eye', 'fa-eye-slash');
+            } else {
+                passInput.type = 'password';
+                eyeIcon.classList.replace('fa-eye-slash', 'fa-eye');
+            }
+        }
+
+        function getInitialDefaultTasks() {
+            return [
+                {
+                    id: 'task-1',
+                    subject: 'CS101 Data Structures',
+                    title: 'Array vs Linked List Comparative Report',
+                    source: 'LMS',
+                    priority: 'High',
+                    deadline: new Date(Date.now() + 86400000 * 0.8).toISOString(),
+                    completed: false
+                },
+                {
+                    id: 'task-2',
+                    subject: 'MA102 Linear Algebra',
+                    title: 'Eigenvalues & Vector Problem Sheet 3',
+                    source: 'WhatsApp',
+                    priority: 'Medium',
+                    deadline: new Date(Date.now() + 86400000 * 2.5).toISOString(),
+                    completed: false
+                },
+                {
+                    id: 'task-3',
+                    subject: 'EE105 Basic Electronics',
+                    title: 'Breadboard Diode Circuit Simulation',
+                    source: 'Classroom',
+                    priority: 'Low',
+                    deadline: new Date(Date.now() + 86400000 * 5).toISOString(),
+                    completed: false
+                },
+                {
+                    id: 'task-4',
+                    subject: 'HS101 Professional Ethics',
+                    title: 'Case Study Summary on AI Privacy',
+                    source: 'LMS',
+                    priority: 'Low',
+                    deadline: new Date(Date.now() - 86400000 * 1).toISOString(),
+                    completed: true
+                }
+            ];
+        }
+
+        function loadUserData(srn) {
+    const savedTasks = localStorage.getItem(`student_task_hub_tasks_${srn}`);
+    tasks = savedTasks ? JSON.parse(savedTasks) : [];
+
+    const savedLmsIds = localStorage.getItem(`student_task_hub_lms_${srn}`);
+    importedLmsIds = new Set(savedLmsIds ? JSON.parse(savedLmsIds) : []);
+}
+
+        function handleAuthSubmit(event) {
+            event.preventDefault();
+
+            const isSrnValid = validateSrnField();
+            const isPassValid = validatePasswordField();
+            const isNameValid = authMode === 'register' ? validateNameField() : true;
+
+            if (!isNameValid || !isSrnValid || !isPassValid) {
+                showToast('Please fix the highlighted fields before continuing.', 'rose');
+                return;
+            }
+
+            const reg = document.getElementById('login-reg').value.trim().toUpperCase();
+            const password = document.getElementById('login-password').value;
+
+            if (authMode === 'register') {
+                const name = document.getElementById('login-name').value.trim().replace(/\s+/g, ' ');
+                const sem = document.getElementById('login-sem').value;
+
+                if (registeredAccounts[reg]) {
+                    showToast('An account with this SRN already exists. Please Sign In.', 'rose');
+                    switchAuthMode('login');
+                    return;
+                }
+
+                const newAccount = { name, reg, sem, password };
+                registeredAccounts[reg] = newAccount;
+                localStorage.setItem('student_task_hub_accounts', JSON.stringify(registeredAccounts));
+
+                currentUser = { name, reg, sem };
+                sessionStorage.setItem('student_task_hub_user', JSON.stringify(currentUser));
+                loadUserData(reg);
+                saveTasks();
+
+                showToast(`Account created! Welcome, ${name}!`, 'success');
+                checkAuthStatus();
+            } else {
+                const existing = registeredAccounts[reg];
+                if (!existing) {
+                    showToast('SRN not found. Switch to "Create Account" to register first!', 'rose');
+                    return;
+                }
+                if (existing.password !== password) {
+                    showToast('Incorrect password. Please try again.', 'rose');
+                    return;
+                }
+
+                currentUser = { name: existing.name, reg: existing.reg, sem: existing.sem };
+                sessionStorage.setItem('student_task_hub_user', JSON.stringify(currentUser));
+                loadUserData(reg);
+
+                showToast(`Welcome back, ${existing.name}!`, 'success');
+                checkAuthStatus();
+            }
+        }
+
+        // 4-Item Simulated LMS Feed (Duplicate-safe using Set of external_ids per student)
+        const LMS_FEED_ITEMS = [
+            {
+                external_id: 'lms-ext-101',
+                subject: 'CS102 Software Engineering',
+                title: 'Software Requirement Specs (SRS) Document',
+                source: 'LMS',
+                priority: 'High',
+                offsetDays: 3.5
+            },
+            {
+                external_id: 'lms-ext-102',
+                subject: 'CS201 DBMS',
+                title: 'Normalization & BCNF Lab Exercise',
+                source: 'LMS',
+                priority: 'Medium',
+                offsetDays: 4.5
+            },
+            {
+                external_id: 'lms-ext-103',
+                subject: 'CS202 Operating Systems',
+                title: 'CPU Scheduling Algorithms Report',
+                source: 'LMS',
+                priority: 'High',
+                offsetDays: 1.8
+            },
+            {
+                external_id: 'lms-ext-104',
+                subject: 'CS204 Computer Networks',
+                title: 'Subnetting & IPv4 Addressing Quiz',
+                source: 'LMS',
+                priority: 'Low',
+                offsetDays: 6.0
+            }
+        ];
+
+        localStorage.removeItem('student_task_hub_user');
+        let currentUser = JSON.parse(sessionStorage.getItem('student_task_hub_user')) || null;
+        let tasks = [];
+        let importedLmsIds = new Set();
+        let currentFilter = 'all';
+        let calendarDate = new Date();
+
+        function checkAuthStatus() {
+            if (currentUser && currentUser.name) {
+                loadUserData(currentUser.reg);
+                document.getElementById('screen-login').classList.add('hidden');
+                document.getElementById('main-app').classList.remove('hidden');
+                updateUserProfileUI();
+                renderDashboardView();
+            } else {
+                document.getElementById('screen-login').classList.remove('hidden');
+                document.getElementById('main-app').classList.add('hidden');
+            }
+        }
+
+        function handleLogout() {
+            sessionStorage.removeItem('student_task_hub_user');
+            currentUser = null;
+            tasks = [];
+            importedLmsIds = new Set();
+            document.getElementById('login-form').reset();
+            switchAuthMode('login');
+            setFieldValidationState(document.getElementById('login-name'), document.getElementById('error-login-name'), true);
+            setFieldValidationState(document.getElementById('login-reg'), document.getElementById('error-login-reg'), true);
+            setFieldValidationState(document.getElementById('login-password'), document.getElementById('error-login-password'), true);
+            checkAuthStatus();
+            showToast('Signed out successfully', 'info');
+        }
+
+        function updateUserProfileUI() {
+            if (!currentUser) return;
+
+            const initials = currentUser.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+            
+            document.getElementById('header-user-avatar').innerText = initials;
+            document.getElementById('header-user-name').innerText = currentUser.name;
+            document.getElementById('header-user-reg').innerText = currentUser.reg;
+
+            document.getElementById('hero-user-name').innerText = `Welcome back, ${currentUser.name}! 👋`;
+            document.getElementById('hero-user-reg').innerText = currentUser.reg;
+            document.getElementById('hero-user-sem').innerText = currentUser.sem;
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast-animate pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-bold text-white flex items-center gap-2 ${
+                type === 'success' ? 'bg-emerald-600' : type === 'info' ? 'bg-sky-600' : type === 'warning' ? 'bg-amber-600' : 'bg-rose-600'
+            }`;
+            
+            const icon = type === 'success' ? 'fa-circle-check' : type === 'info' ? 'fa-circle-info' : 'fa-triangle-exclamation';
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i> ${message}`;
+            
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 4000);
+        }
+
+        function saveTasks() {
+            if (!currentUser) return;
+            localStorage.setItem(`student_task_hub_tasks_${currentUser.reg}`, JSON.stringify(tasks));
+            updateDashboardStats();
+        }
+
+        // ================= DEADLINE STATUS HELPERS =================
+        function isOverdue(deadlineIso, isCompleted) {
+            if (isCompleted) return false;
+            return new Date(deadlineIso) < new Date();
+        }
+
+        function isDueSoon(deadlineIso, isCompleted) {
+            if (isCompleted) return false;
+            const now = new Date();
+            const due = new Date(deadlineIso);
+            const diffMs = due - now;
+            return diffMs > 0 && diffMs <= (86400000 * 3);
+        }
+
+        function getRelativeTimeString(deadlineIso) {
+            const now = new Date();
+            const due = new Date(deadlineIso);
+            const diffMs = due - now;
+
+            if (diffMs < 0) {
+                const pastMs = Math.abs(diffMs);
+                const daysAgo = Math.floor(pastMs / (1000 * 60 * 60 * 24));
+                return daysAgo === 0 ? 'Overdue today' : `Overdue by ${daysAgo}d`;
+            }
+
+            const hoursLeft = Math.floor(diffMs / (1000 * 60 * 60));
+            if (hoursLeft < 24) {
+                const minsLeft = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+                return `Due in ${hoursLeft}h ${minsLeft}m`;
+            }
+
+            const daysLeft = Math.floor(hoursLeft / 24);
+            return `Due in ${daysLeft} day${daysLeft > 1 ? 's' : ''}`;
+        }
+
+        function formatDate(isoString) {
+            const date = new Date(isoString);
+            return date.toLocaleString('en-US', { 
+                month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' 
+            });
+        }
+
+        function getSourceBadgeHtml(source) {
+            switch(source) {
+                case 'LMS':
+                    return `<span class="bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 px-2.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1"><i class="fa-solid fa-laptop-code"></i> LMS</span>`;
+                case 'WhatsApp':
+                    return `<span class="bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 px-2.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1"><i class="fa-brands fa-whatsapp"></i> WhatsApp</span>`;
+                default:
+                    return `<span class="bg-blue-50 dark:bg-blue-950 text-navy-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800 px-2.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1"><i class="fa-solid fa-chalkboard-user"></i> ${source}</span>`;
+            }
+        }
+
+        function getPriorityBadgeHtml(priority) {
+            if (priority === 'High') {
+                return `<span class="text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/70 border border-rose-200 dark:border-rose-800 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase">High 🔥</span>`;
+            } else if (priority === 'Medium') {
+                return `<span class="text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/70 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase">Medium ⚡</span>`;
+            }
+            return `<span class="text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase">Low ☕</span>`;
+        }
+
+        // ================= NAVIGATION =================
+        function navigateTo(sectionName) {
+            ['dashboard', 'add', 'whatsapp', 'assignments', 'calendar'].forEach(s => {
+                const el = document.getElementById(`section-${s}`);
+                if (el) el.classList.add('hidden');
+                
+                const navBtn = document.getElementById(`nav-${s}`);
+                if (navBtn) navBtn.classList.remove('active');
+
+                const mobBtn = document.getElementById(`mob-${s}`);
+                if (mobBtn) {
+                    mobBtn.classList.remove('text-sky-600', 'dark:text-sky-400');
+                    mobBtn.classList.add('text-slate-500', 'dark:text-slate-400');
+                }
+            });
+
+            const target = document.getElementById(`section-${sectionName}`);
+            if (target) target.classList.remove('hidden');
+
+            const activeBtn = document.getElementById(`nav-${sectionName}`);
+            if (activeBtn) activeBtn.classList.add('active');
+
+            const activeMobBtn = document.getElementById(`mob-${sectionName}`);
+            if (activeMobBtn) {
+                activeMobBtn.classList.remove('text-slate-500', 'dark:text-slate-400');
+                activeMobBtn.classList.add('text-sky-600', 'dark:text-sky-400');
+            }
+
+            if (sectionName === 'dashboard') renderDashboardView();
+            if (sectionName === 'assignments') renderAssignmentsView();
+            if (sectionName === 'calendar') renderCalendarView();
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ================= DASHBOARD RENDERING =================
+        function renderDashboardView() {
+            updateDashboardStats();
+
+            const urgentContainer = document.getElementById('urgent-tasks-container');
+            urgentContainer.innerHTML = '';
+
+            const urgentTasks = tasks
+                .filter(t => !t.completed)
+                .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))
+                .slice(0, 4);
+
+            if (urgentTasks.length === 0) {
+                urgentContainer.innerHTML = `
+                    <div class="text-center py-8 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
+                        <i class="fa-solid fa-circle-check text-3xl text-emerald-500 mb-2"></i>
+                        <p class="text-sm font-bold text-slate-700 dark:text-slate-200">All caught up!</p>
+                        <p class="text-xs text-slate-400">No urgent pending assignments.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            urgentTasks.forEach(task => {
+                const overdue = isOverdue(task.deadline, task.completed);
+                const dueSoon = isDueSoon(task.deadline, task.completed);
+                const timeLeft = getRelativeTimeString(task.deadline);
+                const taskCard = document.createElement('div');
+                
+                let cardStyle = 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-800';
+                let badgeStyle = 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200';
+
+                if (overdue) {
+                    cardStyle = 'bg-rose-100/80 dark:bg-rose-950/50 border-rose-400 dark:border-rose-700 urgent-glow';
+                    badgeStyle = 'bg-rose-700 text-white';
+                } else if (dueSoon) {
+                    cardStyle = 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/80 urgent-glow';
+                    badgeStyle = 'bg-rose-600 text-white animate-pulse';
+                }
+
+                taskCard.className = `p-4 rounded-xl border ${cardStyle} flex items-center justify-between gap-4 transition hover:shadow-sm`;
+
+                taskCard.innerHTML = `
+                    <div class="space-y-1 min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-xs font-extrabold text-sky-700 dark:text-sky-400">${task.subject}</span>
+                            ${getSourceBadgeHtml(task.source)}
+                            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${badgeStyle}">
+                                ${timeLeft}
+                            </span>
+                        </div>
+                        <h3 class="text-sm font-bold text-slate-800 dark:text-white truncate">${task.title}</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                            <i class="fa-regular fa-clock"></i> Deadline: ${formatDate(task.deadline)}
+                        </p>
+                    </div>
+                    <div>
+                        <button onclick="toggleTaskComplete('${task.id}')" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-lg transition flex items-center gap-1 whitespace-nowrap shadow-sm">
+                            <i class="fa-solid fa-check"></i> Complete
+                        </button>
+                    </div>
+                `;
+                urgentContainer.appendChild(taskCard);
+            });
+        }
+
+        function updateDashboardStats() {
+            const total = tasks.length;
+            const completed = tasks.filter(t => t.completed).length;
+            const pending = total - completed;
+            const dueSoon = tasks.filter(t => isDueSoon(t.deadline, t.completed) || isOverdue(t.deadline, t.completed)).length;
+
+            document.getElementById('stat-total').innerText = total;
+            document.getElementById('stat-pending').innerText = pending;
+            document.getElementById('stat-completed').innerText = completed;
+            document.getElementById('stat-duesoon').innerText = dueSoon;
+
+            const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
+            document.getElementById('hero-progress-percent').innerText = `${percent}%`;
+            document.getElementById('hero-progress-bar').style.width = `${percent}%`;
+            document.getElementById('hero-progress-text').innerText = `${completed} of ${total} tasks completed`;
+
+            document.getElementById('count-source-lms').innerText = tasks.filter(t => t.source === 'LMS').length;
+            document.getElementById('count-source-whatsapp').innerText = tasks.filter(t => t.source === 'WhatsApp').length;
+            document.getElementById('count-source-classroom').innerText = tasks.filter(t => t.source === 'Classroom').length;
+        }
+
+        // ================= LMS SYNC (4-ITEM FEED WITH DUPLICATE CHECK SET) =================
+        function triggerLmsSync() {
+            if (!currentUser) return;
+            const icon = document.getElementById('icon-sync');
+            icon.classList.add('fa-spin');
+            
+            showToast('Connecting to University Moodle LMS...', 'info');
+
+            setTimeout(() => {
+                icon.classList.remove('fa-spin');
+
+                const nextItem = LMS_FEED_ITEMS.find(item => !importedLmsIds.has(item.external_id));
+
+                if (!nextItem) {
+                    showToast('All up to date! No new LMS assignments found.', 'info');
+                    return;
+                }
+
+                importedLmsIds.add(nextItem.external_id);
+                localStorage.setItem(`student_task_hub_lms_${currentUser.reg}`, JSON.stringify([...importedLmsIds]));
+
+                const newLmsTask = {
+                    id: 'task-' + Date.now(),
+                    external_id: nextItem.external_id,
+                    subject: nextItem.subject,
+                    title: nextItem.title,
+                    source: 'LMS',
+                    priority: nextItem.priority,
+                    deadline: new Date(Date.now() + 86400000 * nextItem.offsetDays).toISOString(),
+                    completed: false
+                };
+
+                tasks.unshift(newLmsTask);
+                saveTasks();
+                renderDashboardView();
+                renderAssignmentsView();
+                showToast(`LMS Sync Complete! Imported "${nextItem.title}".`, 'success');
+            }, 900);
+        }
+
+        // ================= SMART WHATSAPP ANNOUNCEMENT PARSER =================
+        const SUBJECT_RULES = [
+            { regex: /\b(CS201|DBMS|database)\b/i, label: 'CS201 DBMS' },
+            { regex: /\b(CS202|OS|operating\s*systems?)\b/i, label: 'CS202 Operating Systems' },
+            { regex: /\b(CS101|DSA|data\s*structures?)\b/i, label: 'CS101 Data Structures' },
+            { regex: /\b(CS102|SE|software\s*engineering)\b/i, label: 'CS102 Software Engineering' },
+            { regex: /\b(MA102|linear\s*algebra|math)\b/i, label: 'MA102 Linear Algebra' },
+            { regex: /\b(EE105|electronics)\b/i, label: 'EE105 Basic Electronics' },
+            { regex: /\b(HS101|ethics)\b/i, label: 'HS101 Professional Ethics' }
+        ];
+
+        const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+        const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+        function detectSubject(text) {
+            for (const rule of SUBJECT_RULES) {
+                if (rule.regex.test(text)) return rule.label;
+            }
+            const codeMatch = text.match(/\b([A-Z]{2}\d{3})\b/i);
+            if (codeMatch) return `${codeMatch[1].toUpperCase()} Course`;
+            return 'CS - General';
+        }
+
+        function parseTime(text, targetDate) {
+            const lower = text.toLowerCase();
+            if (/\bnoon\b/.test(lower)) {
+                targetDate.setHours(12, 0, 0, 0);
+                return;
+            }
+            if (/\b(midnight|eod|tonight)\b/.test(lower)) {
+                targetDate.setHours(23, 59, 0, 0);
+                return;
+            }
+            const time12 = lower.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/);
+            if (time12) {
+                let hrs = parseInt(time12[1], 10);
+                const mins = time12[2] ? parseInt(time12[2], 10) : 0;
+                const meridiem = time12[3];
+                if (meridiem === 'pm' && hrs < 12) hrs += 12;
+                if (meridiem === 'am' && hrs === 12) hrs = 0;
+                targetDate.setHours(hrs, mins, 0, 0);
+                return;
+            }
+            const time24 = lower.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+            if (time24) {
+                targetDate.setHours(parseInt(time24[1], 10), parseInt(time24[2], 10), 0, 0);
+                return;
+            }
+            targetDate.setHours(23, 59, 0, 0);
+        }
+
+        function parseDayAndDeadline(text) {
+            const now = new Date();
+            const lower = text.toLowerCase();
+            let target = new Date(now);
+            let dateFound = false;
+
+            if (/\bday after tomorrow\b/.test(lower)) {
+                target.setDate(now.getDate() + 2);
+                dateFound = true;
+            } else if (/\btomorrow\b/.test(lower)) {
+                target.setDate(now.getDate() + 1);
+                dateFound = true;
+            } else if (/\btoday\b/.test(lower)) {
+                dateFound = true;
+            } else if (/\bnext week\b/.test(lower)) {
+                target.setDate(now.getDate() + 7);
+                dateFound = true;
+            } else {
+                const inDays = lower.match(/\bin\s+(\d+)\s+days?\b/);
+                const inWeeks = lower.match(/\bin\s+(\d+)\s+weeks?\b/);
+                if (inDays) {
+                    target.setDate(now.getDate() + parseInt(inDays[1], 10));
+                    dateFound = true;
+                } else if (inWeeks) {
+                    target.setDate(now.getDate() + parseInt(inWeeks[1], 10) * 7);
+                    dateFound = true;
+                }
+            }
+
+            if (!dateFound) {
+                for (let i = 0; i < WEEKDAYS.length; i++) {
+                    const wdRegex = new RegExp(`\\b(?:by|on|next)?\\s*${WEEKDAYS[i]}\\b`, 'i');
+                    if (wdRegex.test(lower)) {
+                        const currentDay = now.getDay();
+                        let delta = (i - currentDay + 7) % 7;
+                        if (delta === 0) delta = 7;
+                        target.setDate(now.getDate() + delta);
+                        dateFound = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!dateFound) {
+                const dMonth = lower.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/);
+                const monthD = lower.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})(?:st|nd|rd|th)?\b/);
+                const slashDate = lower.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+
+                if (dMonth) {
+                    const day = parseInt(dMonth[1], 10);
+                    const monthIdx = MONTHS.indexOf(dMonth[2].substring(0, 3));
+                    target = new Date(now.getFullYear(), monthIdx, day);
+                    if (target < now) target.setFullYear(now.getFullYear() + 1);
+                    dateFound = true;
+                } else if (monthD) {
+                    const monthIdx = MONTHS.indexOf(monthD[1].substring(0, 3));
+                    const day = parseInt(monthD[2], 10);
+                    target = new Date(now.getFullYear(), monthIdx, day);
+                    if (target < now) target.setFullYear(now.getFullYear() + 1);
+                    dateFound = true;
+                } else if (slashDate) {
+                    const day = parseInt(slashDate[1], 10);
+                    const monthIdx = parseInt(slashDate[2], 10) - 1;
+                    target = new Date(now.getFullYear(), monthIdx, day);
+                    if (target < now) target.setFullYear(now.getFullYear() + 1);
+                    dateFound = true;
+                }
+            }
+
+            if (!dateFound) {
+                target.setDate(now.getDate() + 2);
+                parseTime(text, target);
+                return { deadline: target, guessed: true };
+            }
+
+            parseTime(text, target);
+            return { deadline: target, guessed: false };
+        }
+
+        function buildCleanTitle(text) {
+            let cleaned = text
+                .replace(/^(attention|cr announcement|announcement|guys|hello students|dear students|reminder)\s*[:,!-]?\s*/i, '')
+                .replace(/\b(is\s+)?due\s+(today|tomorrow|day after tomorrow|in\s+\d+\s+(?:days?|weeks?)|next week|(?:by|on|next)?\s*(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)|\d{1,2}(?:st|nd|rd|th)?\s+[a-z]{3,9}|[a-z]{3,9}\s+\d{1,2}|\d{1,2}\/\d{1,2})[^.]*/i, '')
+                .replace(/\b(mandatory for all|submit on lms|please note)\b[.!]*/i, '')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .replace(/[.!,:-]+$/, '');
+
+            if (!cleaned) cleaned = text.trim();
+            return cleaned.length > 90 ? cleaned.substring(0, 87) + '...' : cleaned;
+        }
+
+        function detectPriority(text, deadlineDate) {
+            const lower = text.toLowerCase();
+            const hoursLeft = (deadlineDate - new Date()) / (1000 * 60 * 60);
+
+            if (/\b(urgent|exam|quiz|viva|mid-?sem|mandatory|asap|test)\b/.test(lower) || hoursLeft < 48) {
+                return 'High';
+            }
+            if (/\b(assignment|project|lab|report|record|worksheet)\b/.test(lower) || hoursLeft < 120) {
+                return 'Medium';
+            }
+            return 'Low';
+        }
+
+        function parseAnnouncement(text) {
+            const subject = detectSubject(text);
+            const { deadline, guessed } = parseDayAndDeadline(text);
+            const title = buildCleanTitle(text);
+            const priority = detectPriority(text, deadline);
+
+            return {
+                subject,
+                title,
+                deadline: deadline.toISOString(),
+                priority,
+                guessed
+            };
+        }
+
+        function fillWhatsAppSample(sampleNum) {
+            const textarea = document.getElementById('wa-text-input');
+            document.getElementById('wa-guess-warning').classList.add('hidden');
+            if (sampleNum === 1) {
+                textarea.value = "Attention: DBMS assignment on normalization is due tomorrow at 2 PM. Mandatory for all.";
+            } else if (sampleNum === 2) {
+                textarea.value = "Please submit the Operating Systems lab record";
+            } else {
+                textarea.value = "Guys, Linear Algebra MA102 Quiz 2 is scheduled by Sunday at 5 PM!";
+            }
+        }
+
+        function parseWhatsAppMessage() {
+            const text = document.getElementById('wa-text-input').value.trim();
+            const warningBox = document.getElementById('wa-guess-warning');
+
+            if (!text) {
+                showToast('Please paste or select a WhatsApp message first!', 'rose');
+                return;
+            }
+
+            const parsed = parseAnnouncement(text);
+
+            const newTask = {
+                id: 'task-' + Date.now(),
+                subject: parsed.subject,
+                title: parsed.title,
+                source: 'WhatsApp',
+                priority: parsed.priority,
+                deadline: parsed.deadline,
+                completed: false
+            };
+
+            tasks.unshift(newTask);
+            saveTasks();
+            document.getElementById('wa-text-input').value = '';
+
+            if (parsed.guessed) {
+                warningBox.classList.remove('hidden');
+                showToast(`Added "${parsed.title}" (${parsed.priority}) — Warning: Deadline guessed as +2 days!`, 'warning');
+            } else {
+                warningBox.classList.add('hidden');
+                showToast(`Parsed & Added "${parsed.title}" (${parsed.priority} Priority)!`, 'success');
+                navigateTo('assignments');
+            }
+        }
+
+        // ================= ADD MANUAL TASK =================
+        function handleAddTask(event) {
+            event.preventDefault();
+
+            const subject = document.getElementById('input-subject').value.trim();
+            const title = document.getElementById('input-title').value.trim();
+            const source = document.getElementById('input-source').value;
+            const priority = document.getElementById('input-priority').value;
+            const deadline = document.getElementById('input-deadline').value;
+
+            const newTask = {
+                id: 'task-' + Date.now(),
+                subject: subject,
+                title: title,
+                source: source,
+                priority: priority,
+                deadline: new Date(deadline).toISOString(),
+                completed: false
+            };
+
+            tasks.unshift(newTask);
+            saveTasks();
+
+            document.getElementById('add-task-form').reset();
+            showToast('Assignment saved successfully!', 'success');
+            navigateTo('assignments');
+        }
+
+        // ================= ALL ASSIGNMENTS VIEW =================
+        function setFilter(filterType) {
+            currentFilter = filterType;
+            document.querySelectorAll('.filter-tab').forEach(btn => {
+                btn.className = 'filter-tab px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
+            });
+            const activeBtn = document.getElementById(`filter-${filterType}`);
+            if (activeBtn) activeBtn.className = 'filter-tab px-3 py-1.5 rounded-lg bg-sky-600 text-white font-bold shadow-sm';
+
+            renderAssignmentsView();
+        }
+
+        function renderAssignmentsView() {
+            const grid = document.getElementById('all-assignments-grid');
+            const searchVal = document.getElementById('assignment-search').value.toLowerCase();
+            const sortBy = document.getElementById('assignment-sort').value;
+            grid.innerHTML = '';
+
+            let filtered = tasks.filter(task => {
+                const matchesSearch = task.subject.toLowerCase().includes(searchVal) || task.title.toLowerCase().includes(searchVal);
+                if (!matchesSearch) return false;
+
+                if (currentFilter === 'all') return true;
+                if (currentFilter === 'pending') return !task.completed;
+                if (currentFilter === 'completed') return task.completed;
+                if (['High', 'Medium', 'Low'].includes(currentFilter)) return task.priority === currentFilter;
+                return task.source === currentFilter;
+            });
+
+            filtered.sort((a, b) => {
+                if (sortBy === 'deadline') return new Date(a.deadline) - new Date(b.deadline);
+                if (sortBy === 'priority') {
+                    const weight = { High: 3, Medium: 2, Low: 1 };
+                    return weight[b.priority] - weight[a.priority];
+                }
+                return a.subject.localeCompare(b.subject);
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full py-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+                        <i class="fa-regular fa-folder-open text-4xl text-slate-300 dark:text-slate-600 mb-3"></i>
+                        <p class="text-base font-bold text-slate-700 dark:text-slate-200">No matching assignments</p>
+                        <p class="text-xs text-slate-400 mt-1">Try changing your filters or add a new task!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach(task => {
+                const overdue = isOverdue(task.deadline, task.completed);
+                const dueSoon = isDueSoon(task.deadline, task.completed);
+                const timeLeft = getRelativeTimeString(task.deadline);
+                const card = document.createElement('div');
+
+                let borderStyle = 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900';
+                let timeTextStyle = 'text-slate-600 dark:text-slate-300';
+
+                if (task.completed) {
+                    borderStyle = 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 opacity-75';
+                    timeTextStyle = 'text-emerald-600 dark:text-emerald-400';
+                } else if (overdue) {
+                    borderStyle = 'border-rose-500 dark:border-rose-600 ring-2 ring-rose-500/20 bg-rose-50/40 dark:bg-rose-950/30';
+                    timeTextStyle = 'bg-rose-600 text-white px-2 py-0.5 rounded-full text-[11px]';
+                } else if (dueSoon) {
+                    borderStyle = 'border-rose-300 dark:border-rose-800 ring-1 ring-rose-200 dark:ring-rose-900/50 bg-white dark:bg-slate-900';
+                    timeTextStyle = 'text-rose-600 dark:text-rose-400 animate-pulse';
+                }
+                
+                card.className = `rounded-2xl p-5 border ${borderStyle} shadow-sm flex flex-col justify-between transition hover:shadow-md relative`;
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            ${getSourceBadgeHtml(task.source)}
+                            ${getPriorityBadgeHtml(task.priority)}
+                        </div>
+
+                        <div class="text-xs font-bold text-sky-600 dark:text-sky-400 mb-0.5">${task.subject}</div>
+                        <h3 class="text-base font-bold text-slate-900 dark:text-white ${task.completed ? 'line-through text-slate-400 dark:text-slate-500' : ''}">${task.title}</h3>
+
+                        <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                            <span class="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1">
+                                <i class="fa-regular fa-calendar"></i> ${formatDate(task.deadline)}
+                            </span>
+                            <span class="font-extrabold ${timeTextStyle}">
+                                ${task.completed ? 'Completed ✓' : timeLeft}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="mt-5 flex items-center justify-between gap-2">
+                        <button onclick="toggleTaskComplete('${task.id}')" 
+                                class="flex-grow py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                                    task.completed 
+                                    ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 hover:bg-amber-200 dark:hover:bg-amber-900/70' 
+                                    : 'bg-sky-600 text-white hover:bg-sky-700'
+                                }">
+                            <i class="fa-solid ${task.completed ? 'fa-rotate-left' : 'fa-check'}"></i> 
+                            ${task.completed ? 'Mark Pending' : 'Mark Done'}
+                        </button>
+
+                        <button onclick="deleteTask('${task.id}')" title="Delete Task" 
+                                class="p-2 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-xl transition">
+                            <i class="fa-solid fa-trash-can text-sm"></i>
+                        </button>
+                    </div>
+                `;
+
+                grid.appendChild(card);
+            });
+        }
+
+        function toggleTaskComplete(id) {
+            tasks = tasks.map(t => t.id === id ? { ...t, completed: !t.completed } : t);
+            saveTasks();
+            showToast('Task status updated!', 'info');
+            renderDashboardView();
+            renderAssignmentsView();
+            renderCalendarView();
+        }
+
+        function deleteTask(id) {
+            tasks = tasks.filter(t => t.id !== id);
+            saveTasks();
+            showToast('Assignment removed', 'rose');
+            renderAssignmentsView();
+            renderDashboardView();
+        }
+
+        // ================= CALENDAR VIEW =================
+        function renderCalendarView() {
+            const year = calendarDate.getFullYear();
+            const month = calendarDate.getMonth();
+
+            const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            document.getElementById('calendar-month-year').innerText = `${monthNames[month]} ${year}`;
+
+            const grid = document.getElementById('calendar-days-grid');
+            grid.innerHTML = '';
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            for (let i = 0; i < firstDay; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.className = "h-20 sm:h-24 bg-slate-50/50 dark:bg-slate-800/30 rounded-xl border border-slate-100 dark:border-slate-800/60";
+                grid.appendChild(emptyCell);
+            }
+
+            const today = new Date();
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateObj = new Date(year, month, day);
+                const isToday = today.getDate() === day && today.getMonth() === month && today.getFullYear() === year;
+
+                const dayTasks = tasks.filter(t => {
+                    const taskDate = new Date(t.deadline);
+                    return taskDate.getDate() === day && taskDate.getMonth() === month && taskDate.getFullYear() === year;
+                });
+
+                const dayCell = document.createElement('div');
+                dayCell.className = `h-20 sm:h-24 p-1.5 rounded-xl border transition flex flex-col justify-between cursor-pointer ${
+                    isToday 
+                    ? 'bg-sky-50/80 dark:bg-sky-950/40 border-sky-400 dark:border-sky-600' 
+                    : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-700'
+                }`;
+                dayCell.onclick = () => showCalendarDayDetails(dateObj, dayTasks);
+
+                let indicatorsHtml = '';
+                dayTasks.slice(0, 2).forEach(t => {
+                    indicatorsHtml += `
+                        <div class="truncate text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                            t.completed 
+                            ? 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400 line-through' 
+                            : 'bg-sky-100 dark:bg-sky-900/80 text-navy-900 dark:text-sky-200'
+                        }">
+                            ${t.subject}
+                        </div>
+                    `;
+                });
+
+                if (dayTasks.length > 2) {
+                    indicatorsHtml += `<div class="text-[9px] font-bold text-slate-400 pl-1">+${dayTasks.length - 2} more</div>`;
+                }
+
+                dayCell.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold ${isToday ? 'bg-sky-600 text-white w-5 h-5 rounded-full flex items-center justify-center' : 'text-slate-700 dark:text-slate-300'}">${day}</span>
+                        ${dayTasks.length > 0 ? `<span class="w-2 h-2 rounded-full bg-rose-500"></span>` : ''}
+                    </div>
+                    <div class="space-y-1">
+                        ${indicatorsHtml}
+                    </div>
+                `;
+
+                grid.appendChild(dayCell);
+            }
+        }
+
+        function changeMonth(delta) {
+            calendarDate.setMonth(calendarDate.getMonth() + delta);
+            renderCalendarView();
+        }
+
+        function resetToCurrentMonth() {
+            calendarDate = new Date();
+            renderCalendarView();
+        }
+
+        function showCalendarDayDetails(dateObj, dayTasks) {
+            const box = document.getElementById('calendar-details-box');
+            const dateTitle = document.getElementById('calendar-details-date');
+            const content = document.getElementById('calendar-details-content');
+
+            dateTitle.innerText = `Assignments Due on ${dateObj.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`;
+            content.innerHTML = '';
+
+            if (dayTasks.length === 0) {
+                content.innerHTML = `<p class="text-xs text-slate-500 dark:text-slate-400 italic">No deadlines on this day.</p>`;
+            } else {
+                dayTasks.forEach(t => {
+                    content.innerHTML += `
+                        <div class="bg-white dark:bg-slate-800 p-3 rounded-xl border border-sky-100 dark:border-slate-700 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <span class="text-xs font-bold text-sky-600 dark:text-sky-400">${t.subject}</span>
+                                <h4 class="text-xs font-bold text-slate-800 dark:text-white truncate">${t.title}</h4>
+                            </div>
+                            <button onclick="toggleTaskComplete('${t.id}')" class="px-2.5 py-1 text-[11px] font-bold bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 rounded-lg hover:bg-sky-200 dark:hover:bg-sky-900">
+                                ${t.completed ? 'Done ✓' : 'Mark Done'}
+                            </button>
+                        </div>
+                    `;
+                });
+            }
+
+            box.classList.remove('hidden');
+        }
+
+        // Initialize application state on window load
+        window.onload = function() {
+            initTheme();
+            checkAuthStatus();
+            
+            setInterval(() => {
+                if (currentUser) renderDashboardView();
+            }, 30000);
+        };
     </script>
 </body>
 </html>
